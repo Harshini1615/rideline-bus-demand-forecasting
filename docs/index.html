@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#2458e8" />
+    <meta
+      name="description"
+      content="Explore two-week Chicago bus ridership forecasts, replay historical predictions and plan service across eight CTA routes. A data science project by Sri Harshini Botcha."
+    />
+    <title>Rideline · Chicago bus demand</title>
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="inter.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a href="#main" class="skip">Skip to dashboard</a>
+    <header>
+      <div class="wrap mast">
+        <a class="brand" href="#forecast" aria-label="Rideline forecasts"
+          ><img alt="" width="37" height="37" src="mark.svg" />Rideline</a
+        >
+        <nav aria-label="Main">
+          <a href="#forecast" data-tab="forecast"
+            ><i data-i="chart"></i>Forecast</a
+          ><a href="#planner" data-tab="planner"
+            ><i data-i="bus"></i>Service planner</a
+          ><a href="#model" data-tab="model"
+            ><i data-i="layers"></i>Model report</a
+          >
+        </nav>
+        <div class="actions">
+          <a
+            class="git"
+            href="https://github.com/Harshini1615/rideline-bus-demand-forecasting"
+            target="_blank"
+            rel="noopener"
+            aria-label="View project on GitHub"
+            title="Project on GitHub"
+            ><i data-i="github"></i><span>GitHub</span></a
+          ><button class="primary" id="export">
+            <i data-i="download"></i><span>Export CSV</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main id="main" class="wrap">
+      <section class="hero">
+        <div class="city" aria-hidden="true"></div>
+        <div class="intro">
+          <div class="location">
+            <i data-i="pin"></i> Chicago, IL <b></b>
+            <span>CTA bus network</span>
+          </div>
+          <h1 id="title">Ridership forecast</h1>
+          <div class="controls">
+            <label class="select" id="routecontrol"
+              ><i data-i="bus"></i
+              ><select id="route" aria-label="Bus route">
+                <option value="all">All 8 routes</option>
+              </select></label
+            >
+            <label class="select" id="datecontrol"
+              ><i data-i="calendar"></i
+              ><select id="period" aria-label="Forecast period"></select
+            ></label>
+            <span id="sample" hidden></span>
+            <button id="reset" hidden>Reset</button>
+          </div>
+        </div>
+      </section>
+      <div id="content" aria-live="polite">
+        <p class="loading">Loading ridership data…</p>
+      </div>
+      <noscript
+        >This dashboard needs JavaScript. Forecast CSV files are also available
+        on GitHub.</noscript
+      >
+    </main>
+    <footer class="wrap">
+      <span>Built by <strong>Sri Harshini Botcha</strong></span
+      ><span
+        >Independent project ·
+        <a
+          href="https://data.cityofchicago.org/d/jyb9-n7fm"
+          target="_blank"
+          rel="noopener"
+          >CTA ridership data</a
+        >
+        · <a href="#model">Methodology</a></span
+      >
+    </footer>
+  </body>
+</html>
