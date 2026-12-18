@@ -5,7 +5,17 @@ import hashlib
 import unittest
 import pandas as pd
 import numpy as np
-from model.source import ROOT, INPUT, ROUTES, load, validate
+from model.source import (
+    ROOT,
+    INPUT,
+    ROUTES,
+    load,
+    validate,
+    services,
+    simulate,
+    SERVICES,
+    SNAPSHOT,
+)
 from model.forecast import H, TEST, features, predict_block, score
 
 
@@ -21,11 +31,46 @@ class ForecastChecks(unittest.TestCase):
             ROOT / "data/forecast.csv", parse_dates=["origin", "date"]
         )
 
+        for part in (cls.audit, cls.next):
+            if not part.target_kind.eq("simulated").all():
+                raise ValueError("Unmarked synthetic targets")
+            part.rename(columns={"simulated_rides": "actual"}, inplace=True)
+
     def test_snapshot_integrity(self):
         self.assertEqual(
             hashlib.sha256(INPUT.read_bytes()).hexdigest(), self.web["sha256"]
         )
         self.assertEqual(self.panel.size, self.web["sourceRows"])
+
+    def test_real_schedule_totals(self):
+        s = services()
+        self.assertEqual(len(s), 1015)
+        self.assertEqual(s.serviceType.eq("UNKNOWN").sum(), 30)
+        self.assertTrue(s.date.eq(SNAPSHOT).all())
+        self.assertEqual(self.web["snapshot"], SNAPSHOT)
+        self.assertEqual(
+            self.web["servicesSHA256"],
+            hashlib.sha256(SERVICES.read_bytes()).hexdigest(),
+        )
+        self.assertEqual(self.web["services"], len(s))
+        self.assertEqual(
+            [d["total"] for d in self.web["routes"]["VP"]["directions"]], [79, 77]
+        )
+        for k, sub in s.groupby("route"):
+            r = self.web["routes"][k]
+            self.assertEqual(r["departures"], len(sub))
+            self.assertEqual(sum(r["types"].values()), len(sub))
+            self.assertEqual(sum(x["total"] for x in r["directions"]), len(sub))
+            for x in r["directions"]:
+                self.assertEqual(sum(x["hourly"]), x["total"])
+
+    def test_simulation_reproducible_and_linked_to_schedule(self):
+        self.assertEqual(self.web["targetKind"], "simulated")
+        pd.testing.assert_frame_equal(
+            self.panel, simulate(services()), check_freq=False
+        )
+        reduced = services().query("route != 'VP'")
+        self.assertTrue(simulate(reduced).VP.eq(0).all())
 
     def test_bad_inputs_fail_closed(self):
         p = self.panel.copy()
@@ -33,7 +78,7 @@ class ForecastChecks(unittest.TestCase):
         for df in [
             p,
             self.panel.drop(self.panel.index[22]),
-            self.panel.drop(columns="8"),
+            self.panel.drop(columns="VP"),
         ]:
             with self.assertRaises(ValueError):
                 validate(df, self.panel.index[-1])
@@ -68,7 +113,7 @@ class ForecastChecks(unittest.TestCase):
     def test_scores_and_baselines(self):
         self.assertEqual(score(self.audit), self.web["pooled"])
         for k in ROUTES:
-            sub = self.audit[self.audit.route == int(k)]
+            sub = self.audit[self.audit.route == k]
             y = self.panel[k]
             np.testing.assert_array_equal(sub.actual, y.loc[sub.date])
             np.testing.assert_array_equal(sub.seasonal, y.shift(14).loc[sub.date])
@@ -81,7 +126,7 @@ class ForecastChecks(unittest.TestCase):
             selected = (
                 audit.groupby("date").forecast.sum()
                 if name == "all"
-                else audit.loc[audit.route == int(name), "forecast"]
+                else audit.loc[audit.route == name, "forecast"]
             )
             np.testing.assert_array_equal(route["forecast"], selected)
             target = self.panel.sum(axis=1) if name == "all" else self.panel[name]

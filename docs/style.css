@@ -176,7 +176,7 @@ nav a[aria-current]:after {
   inset: 0 0 0 auto;
   z-index: -1;
   width: 63%;
-  background: url("chicago.svg") right bottom / auto 100% no-repeat;
+  background: url("coast.svg") right bottom / auto 100% no-repeat;
   mask-image: linear-gradient(to right, transparent, #000 31%);
 }
 .intro {
@@ -1038,5 +1038,214 @@ input[type="range"] {
 @media (max-width: 370px) {
   .city {
     background-position: 62% bottom;
+  }
+}
+.provenance {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: -3px 0 var(--g);
+  color: #455b78;
+  font-size: 0.88rem;
+}
+.provenance strong {
+  font-weight: 660;
+  color: #2c4166;
+}
+.provenance i,
+.provenance a {
+  color: #174cca;
+}
+.provenance a {
+  margin-left: auto;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.provenance a:hover {
+  text-decoration: underline;
+}
+.stamp {
+  font-size: 0.8rem;
+  background: #e5f5f0;
+  color: #156451;
+  padding: 5px 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+  font-weight: 620;
+}
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--g);
+  margin: 18px 0;
+}
+.direction {
+  background: #f6f9fd;
+  border: 1px solid #e3eaf4;
+  border-radius: 12px;
+  padding: 16px;
+}
+.direction strong,
+.direction > span {
+  display: block;
+}
+.direction > span,
+.ticks {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.histogram,
+.ticks {
+  display: grid;
+  grid-template-columns: repeat(24, 1fr);
+  align-items: end;
+  gap: 3px;
+}
+.histogram {
+  height: 80px;
+  margin: 22px 0 0;
+  border-bottom: 1px solid #ccd7ea;
+}
+.histogram i {
+  border-radius: 4px 4px 0 0;
+  background: #4775ec;
+}
+.direction:nth-child(2) .histogram i {
+  background: #1f9489;
+}
+.histogram i:hover {
+  background: #173b6a;
+}
+.ticks span {
+  grid-column: span 6;
+}
+.ticks {
+  font-size: 0.75rem;
+  margin-bottom: 12px;
+}
+.rank {
+  grid-template-columns: minmax(0, 1fr) auto;
+  font-size: 0.86rem;
+  gap: 5px;
+}
+.rank i {
+  grid-column: 1/-1;
+}
+.rank[aria-pressed="true"] {
+  color: #174cca;
+}
+.rank[aria-pressed="true"] span {
+  font-weight: 680;
+}
+#routecontrol.select {
+  width: 330px;
+}
+#datecontrol.select {
+  width: 257px;
+}
+@media (min-width: 861px) {
+  .dash:not(.plan):not(.model) {
+    grid-template-columns: minmax(0, 2fr) minmax(340px, 1fr);
+  }
+}
+@media (min-width: 861px) and (max-width: 1150px) {
+  .intro {
+    padding: 20px 24px;
+  }
+  .city {
+    background-size: auto 88%;
+    background-position: 65% bottom;
+    width: 51%;
+  }
+  .controls {
+    max-width: 395px;
+  }
+  .select#datecontrol {
+    width: 257px;
+  }
+  h1 {
+    margin-bottom: 14px;
+  }
+}
+@media (min-width: 641px) and (max-width: 860px) {
+  .controls {
+    max-width: 370px;
+  }
+  .city {
+    width: 52%;
+    background-size: auto 79%;
+    background-position: 65% bottom;
+  }
+  .rank {
+    font-size: 0.8rem;
+  }
+  .rank strong {
+    font-size: 0.8rem;
+  }
+  .ranking .ranks {
+    column-gap: 18px;
+  }
+}
+@media (max-width: 740px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+  .provenance a {
+    display: none;
+  }
+  .provenance {
+    align-items: flex-start;
+    font-size: 0.82rem;
+  }
+}
+@media (max-width: 640px) {
+  .controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .select#routecontrol {
+    grid-column: 1/-1;
+  }
+  #routecontrol.select,
+  #datecontrol.select {
+    width: 100%;
+  }
+  .select select {
+    padding-left: 12px;
+  }
+  .select#datecontrol {
+    max-width: 100%;
+  }
+  .select #period {
+    font-size: 0.84rem;
+    padding-left: 12px;
+  }
+  .direction {
+    padding: 12px;
+  }
+  .provenance {
+    margin-top: 0;
+  }
+  .rank span {
+    white-space: normal;
+  }
+  .location b,
+  .location span {
+    display: inline-block;
+  }
+}
+@media (max-width: 475px) {
+  .location b,
+  .location span {
+    display: none;
+  }
+  .city {
+    background-position: 58% bottom;
+  }
+  .rank {
+    font-size: 0.82rem;
+  }
+  .rank strong {
+    font-size: 0.82rem;
   }
 }

@@ -8,59 +8,29 @@ import json
 from hashlib import sha256
 import numpy as np
 import pandas as pd
-from pandas.tseries.holiday import (
-    AbstractHolidayCalendar,
-    Holiday,
-    nearest_workday,
-    USMemorialDay,
-    USLaborDay,
-    USThanksgivingDay,
-)
 from sklearn.ensemble import HistGradientBoostingRegressor
 from threadpoolctl import threadpool_limits
-from .source import ROOT, INPUT, ROUTES, load
+from .source import ROOT, INPUT, ROUTES, PAIRS, SNAPSHOT, SERVICES, services, load
 
 H, CAL, TEST, LEVEL = 14, 26, 26, 0.90
-
-
-class Calendar(AbstractHolidayCalendar):
-    rules = [
-        Holiday("New Year", month=1, day=1, observance=nearest_workday),
-        USMemorialDay,
-        Holiday("Independence", month=7, day=4, observance=nearest_workday),
-        USLaborDay,
-        USThanksgivingDay,
-        Holiday("Christmas", month=12, day=25, observance=nearest_workday),
-    ]
 
 
 def features(panel):
     """Every ride-based input uses only observations at least 14 days old."""
     dates = pd.date_range(panel.index.min(), panel.index.max() + pd.Timedelta(days=H))
-    holidays = Calendar().holidays(dates.min(), dates.max() + pd.Timedelta(days=7))
+    md = dates.month * 100 + dates.day
     parts = []
     for code in ROUTES:
         y = panel[code].reindex(dates)
         x = pd.DataFrame(index=dates)
-        x["route"] = int(code)
+        x["route"] = code
         x["weekday"] = dates.dayofweek
         x["month"] = dates.month
         x["month_day"] = dates.day
         x["week"] = dates.isocalendar().week.astype(int)
-        x["holiday"] = dates.isin(holidays).astype(int)
-        for k in [-1, 1, 2]:
-            x[f"holiday_offset_{k}"] = (
-                (dates - pd.Timedelta(days=k)).isin(holidays).astype(int)
-            )
-        x["winter_break"] = ((dates.month == 12) & (dates.day >= 21)) | (
-            (dates.month == 1) & (dates.day <= 5)
-        )
-        x["late_november"] = (dates.month == 11) & (dates.day >= 21) & (dates.day <= 30)
-        x["summer"] = (
-            (dates.month == 7)
-            | ((dates.month == 8) & (dates.day < 20))
-            | ((dates.month == 6) & (dates.day >= 15))
-        )
+        x["january_travel"] = (md >= 111) & (md <= 117)
+        x["summer"] = (md >= 425) & (md <= 610)
+        x["december_travel"] = md >= 1223
         same = pd.concat([y.shift(H + 7 * j) for j in range(4)], axis=1)
         level = same.median(axis=1).clip(lower=1)
         for lag in (14, 21, 28, 35):
@@ -76,12 +46,11 @@ def features(panel):
         x["year_pattern"] = x.year_day / y.shift(364 + H).rolling(28).median().clip(
             lower=1
         )
-        x["year_day_holiday"] = (
-            (dates - pd.Timedelta(days=364)).isin(holidays).astype(int)
-        )
         x["actual"] = y
         parts.append(x.iloc[35:])
-    return pd.concat(parts).sort_index(kind="stable").rename_axis("date")
+    frame = pd.concat(parts).sort_index(kind="stable").rename_axis("date")
+    frame["route"] = pd.Categorical(frame.route, categories=list(ROUTES))
+    return frame
 
 
 def predict_block(frame, origin):
@@ -147,7 +116,12 @@ def bundle(panel, cal, test, future):
             numeric_only=True, min_count=1
         )
 
+    schedule = services()
     out = dict(
+        targetKind="simulated",
+        snapshot=SNAPSHOT,
+        servicesSHA256=sha256(SERVICES.read_bytes()).hexdigest(),
+        services=len(schedule),
         end=panel.index[-1].date().isoformat(),
         start=panel.index[0].date().isoformat(),
         sourceRows=panel.size,
@@ -162,13 +136,13 @@ def bundle(panel, cal, test, future):
     origins = test.origin.drop_duplicates().tolist() + [future.origin.iloc[0]]
     out["origins"] = [d.date().isoformat() for d in origins]
     all_rows = pd.concat([test, future])
-    for code, name in {"all": "All 8 routes", **ROUTES}.items():
+    for code, name in {"all": "All 8 corridors", **ROUTES}.items():
         if code == "all":
             # Forecast errors across routes may cancel, so calibrate totals separately.
             rows = add_range(totals(all_rows), relative_q(totals(cal)))
             history = panel.sum(axis=1)
         else:
-            rows = all_rows[all_rows.route == int(code)]
+            rows = all_rows[all_rows.route == code]
             history = panel[code]
         first = origins[0] - pd.Timedelta(days=27)
         out["routes"][code] = dict(
@@ -179,6 +153,29 @@ def bundle(panel, cal, test, future):
             low=rows.low.to_list(),
             high=rows.high.to_list(),
         )
+        subset = schedule if code == "all" else schedule[schedule.route == code]
+        entry = out["routes"][code]
+        entry["departures"] = len(subset)
+        entry["types"] = subset.serviceType.value_counts().to_dict()
+        if code != "all":
+            entry["directions"] = []
+            for endpoint in PAIRS[code]:
+                dep = subset[
+                    subset.origin.replace("SRIKAKULAM1", "SRIKAKULAM")
+                    == endpoint.upper()
+                ]
+                entry["directions"].append(
+                    dict(
+                        origin=endpoint,
+                        first=dep.sched_start.min(),
+                        last=dep.sched_start.max(),
+                        total=len(dep),
+                        hourly=[
+                            int((dep.sched_start.str[:2].astype(int) == hour).sum())
+                            for hour in range(24)
+                        ],
+                    )
+                )
     return out
 
 
@@ -193,10 +190,10 @@ def run():
         if i % 10 == 0:
             print("Fitted through", origin.date(), flush=True)
     cal = pd.concat(blocks[:CAL], ignore_index=True)
-    quantiles = {k: relative_q(r) for k, r in cal.groupby("route")}
+    quantiles = {k: relative_q(r) for k, r in cal.groupby("route", observed=True)}
 
     def intervals(rows):
-        return add_range(rows, rows.route.map(quantiles))
+        return add_range(rows, rows.route.astype(str).map(quantiles))
 
     test = intervals(pd.concat(blocks[CAL:-1], ignore_index=True))
     future = intervals(blocks[-1])
@@ -220,6 +217,9 @@ def run():
                 "actual",
             ]
         ]
+        table = table.rename(columns={"actual": "simulated_rides"}).assign(
+            target_kind="simulated"
+        )
         table.to_csv(ROOT / f"data/{label}.csv", index=False, float_format="%.2f")
 
 

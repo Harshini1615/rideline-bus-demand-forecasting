@@ -11,7 +11,7 @@ import pandas as pd
 
 def draw():
     table = pd.read_csv(ROOT / "data/backtest.csv", parse_dates=["date", "origin"])
-    line = table[table.route == 8]
+    line = table[table.route == "VP"].rename(columns={"simulated_rides": "actual"})
     worst = line.loc[(line.forecast - line.actual).abs().idxmax()]
     focus = line[line.origin == worst.origin]
     usual = line[line.origin == line.origin.max()]
@@ -21,12 +21,17 @@ def draw():
     )
     fig.subplots_adjust(left=0.075, right=0.975, bottom=0.18, top=0.72, wspace=0.11)
     fig.text(
-        0.04, 0.89, "Rideline   /   Route 8 · Halsted", size=19, weight=700, color=navy
+        0.04,
+        0.89,
+        "Rideline   /   Visakhapatnam ↔ Parvathipuram",
+        size=19,
+        weight=700,
+        color=navy,
     )
     fig.text(
         0.04,
         0.81,
-        "Two held-out forecasts for the same Chicago bus route",
+        "14-day forecasts compared with simulated daily boardings · Both directions",
         size=12,
         color=muted,
     )
@@ -47,12 +52,12 @@ def draw():
             color=blue,
             label="Forecast",
         )
-        ax.plot(x, rows.actual, lw=2.2, color=navy, label="Actual")
+        ax.plot(x, rows.actual, lw=2.2, color=navy, label="Simulated rides")
         ax.set_xticks([0, 4, 9, 13], rows.date.dt.strftime("%b %d").iloc[[0, 4, 9, 13]])
         ax.yaxis.set_major_formatter(FuncFormatter(lambda t, pos: f"{t/1000:g}k"))
         ax.grid(axis="y", ls=":", color="#aec2e1")
         ax.tick_params(length=0, pad=7, labelcolor=muted)
-        ax.set_ylim(0, 22500)
+        ax.set_ylim(0, max(usual.high.max(), focus.high.max()) * 1.12)
         ax.set_xlim(0, 13)
         ax.set_title(
             "Issued " + rows.origin.iloc[0].strftime("%d %b %Y"),
@@ -61,11 +66,12 @@ def draw():
             color=navy,
             size=11,
         )
-    panels[1].scatter(1, worst.actual, s=58, c="#e75f26", zorder=5)
+    offset = int((worst.date - focus.date.iloc[0]).days)
+    panels[1].scatter(offset, worst.actual, s=58, c="#e75f26", zorder=5)
     panels[1].annotate(
-        f"{int(worst.actual):,} actual rides",
-        xy=(1, worst.actual),
-        xytext=(2.2, 2700),
+        f"{int(worst.actual):,} simulated rides",
+        xy=(offset, worst.actual),
+        xytext=(1.1, 1400),
         color="#903a18",
         weight=600,
         arrowprops={"arrowstyle": "-", "color": "#ee8f54"},

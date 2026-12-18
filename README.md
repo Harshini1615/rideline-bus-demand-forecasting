@@ -1,85 +1,81 @@
-# Rideline · Smart bus demand forecasting
+# Rideline · APSRTC passenger demand forecasting
 
-[**Open the interactive dashboard**](https://harshini1615.github.io/rideline-bus-demand-forecasting/)  ·  [Explore the notebook](analysis.ipynb)  ·  [Inspect every test prediction](data/backtest.csv)
+[Open the dashboard](https://harshini1615.github.io/rideline-bus-demand-forecasting/) · [Read the analysis](analysis.ipynb) · [Inspect the timetable](data/apsrtc_services.csv) · [Audit the predictions](data/backtest.csv)
 
-How many rides should a Chicago bus route expect over the next two weeks? Rideline uses daily CTA boarding counts to predict demand across eight routes. A planner can compare dates, replay past forecasts against actual ridership and estimate the extra departures needed under different assumptions.
+How many departures might a corridor need over the next two weeks? Rideline uses **real APSRTC schedules and simulated passenger counts** to explore that question on eight corridors in northern Andhra Pradesh. The dashboard opens on **Visakhapatnam (Vizag) ↔ Parvathipuram**.
 
-**Python · pandas · NumPy · scikit-learn · Matplotlib · JavaScript**
+**Independent student project by Sri Harshini Botcha.** The source provides service listings without passenger totals. Every passenger count, forecast, error score and capacity scenario here belongs to a simulation. This project has no APSRTC affiliation and provides no live travel information.
 
-![Comparison of route 8 forecasts with actual rides in September and January 2026. Ridership on January 23 fell far below the estimated range.](comparison.png)
+![Forecasts against simulated passenger counts for two test periods on the Visakhapatnam to Parvathipuram corridor](comparison.png)
 
-## What the model achieved
+## Try one decision
 
-The evaluation covers **2,912 held-out route-days** across 26 consecutive two-week windows, from October 2, 2025 through September 30, 2026. Each forecast was generated before the actual counts in that window were used for training.
+1. Open the dashboard and select **Visakhapatnam ↔ Parvathipuram**. The 9 November 2026 schedule snapshot lists 79 departures from Vizag and 77 in the other direction.
+2. In **Service planner**, keep the reference at 156 departures. The example forecast peaks at 6,988 boardings on 27 December. At 40 boardings per departure, that requires 175 trips, or 19 extra. At 45 boardings it takes 156.
+3. In **Model report**, replay the biggest miss. On 6 April 2026 the model predicted 5,725 rides on this corridor, but the simulated series dropped to 2,965. A sudden change can fall well outside the forecast band.
 
-| Method | Weighted absolute percentage error ↓ |
+The planner rounds adjusted daily demand up to whole trips. The boarding assumption is adjustable because passengers can get off along the way. Both directions are pooled. Dispatch decisions would need actual passenger flows by time and direction, bus capacity, travel times and vehicle availability.
+
+## What comes from the timetable?
+
+The [extraction script](model/source.py) checks the SHA-256 digest of a [pinned service-day archive](https://github.com/reclaimchennai/apsrtc/blob/390f20e6859bcd98686d6521b561b14c777c87b9/data/service_days.csv.gz). It selects **1,015 unique scheduled service records on 9 November 2026** by exact endpoint pairs. The extract excludes vehicle identifiers and GPS observations. Departure times are in IST. Services listed in the archive may have been cancelled or changed.
+
+| Project key | Corridor, both directions | Listed departures |
+| --- | --- | ---: |
+| VP | Visakhapatnam ↔ Parvathipuram | 156 |
+| VV | Visakhapatnam ↔ Vizianagaram | 152 |
+| VS | Visakhapatnam ↔ Srikakulam | 276 |
+| VN | Visakhapatnam ↔ Narsipatnam | 130 |
+| VA | Visakhapatnam ↔ Anakapalli | 54 |
+| PV | Parvathipuram ↔ Vizianagaram | 92 |
+| PP | Parvathipuram ↔ Palakonda | 84 |
+| PS | Parvathipuram ↔ Salur | 71 |
+
+The keys are local to this analysis. VS pools the source labels SRIKAKULAM and SRIKAKULAM1, with original endpoint names retained in the CSV. Thirty listings have an unspecified service type and are labelled UNKNOWN. Hourly charts count scheduled departures separately by origin.
+
+## How the simulation works
+
+The [synthetic panel](data/simulated_rides.csv) covers 1 January 2023 through 17 December 2026. The generator uses a fixed seed of 1615. It applies **one reference timetable to all simulation dates**. The 11,576 corridor-day values do not reconstruct historical service or ticket sales.
+
+- Each scheduled trip contributes an assumed 28–36 boardings on a neutral day according to service type. UNKNOWN contributes 32. No occupancy measurements were available to estimate these values.
+- Two weekday profiles, annual growth and assumed travel peaks on 11–17 January, 25 April–10 June and 23–31 December create repeatable patterns.
+- Shared shocks, persistent local variation, day-to-day noise and Poisson sampling generate integer counts. The model sees only past simulated counts, corridor and calendar features. The random shocks and latent demand levels stay hidden.
+
+## Forecast and evaluation
+
+The [Python pipeline](model/forecast.py) fits a scikit-learn histogram gradient boosting regressor. It learns a log-scale adjustment to the median count from 14, 21, 28 and 35 days earlier. Other inputs include rolling averages, annual lags and seasonal windows. A 14-day minimum lag keeps all passenger features available at forecast time, even on the last day of the horizon.
+
+| Method | Weighted absolute percentage error on simulated data |
 | --- | ---: |
-| Same weekday two weeks earlier | 10.09% |
-| Mean of the four available matching weekdays | 8.61% |
-| **Rideline · gradient-boosted trees** | **6.30%** |
+| Repeat the count from 14 days earlier | 11.77% |
+| Mean of four earlier matching weekdays | 10.11% |
+| Rideline gradient boosting | **8.52%** |
 
-The model reduced weighted error by **37.5% relative to the 14-day lag** and beat both alternatives on every route over the test year. Mean absolute error was **861 rides per route-day**. The estimated 90% ranges contained **91.9%** of test observations.
+The model refits every 14 days on an expanding history. The first 26 windows, from 20 December 2024 through 18 December 2025, calibrate the ranges. The following 26 windows, from 19 December 2025 through 17 December 2026, provide **2,912 out-of-sample predictions**. Each test block enters training only after its dates have passed. The final [forecast snapshot](data/forecast.csv) covers 18–31 December 2026 and has no simulated outcomes yet.
 
-WAPE divides the sum of absolute prediction errors by the sum of actual rides. The dashboard also shows **4.89%** for the combined daily totals. Summing routes before scoring lets overestimates cancel underestimates. The 6.30% score measures route-level performance.
+- WAPE divides the sum of absolute errors by total simulated boardings. The pooled mean absolute error was 402 rides per corridor-day. Summing corridors first can hide errors that cancel.
+- The range uses the 90th percentile of absolute error divided by prediction on the calibration windows. Each corridor and the total have separate thresholds. The observed test coverage was 92.20% across corridor-days.
+- The generator and model share seasonal assumptions. The comparison shows how the pipeline works within that scenario. Estimating real performance would require independently collected boarding histories and a new backtest.
 
-## Try a decision and a failure case
+## Run locally
 
-- **Forecast** · Choose route 66 or click any bar in the ranking. Compare its predicted daily rides with the previous fortnight. Select an earlier date range to reveal the actual observations.
-- **Service planner** · Try 48 boardings per departure, 300 scheduled trips per day and a 10% demand increase. Compare against the high end of the forecast range and export the resulting trip plan. These settings are illustrative.
-- **Model report** · Select all routes and choose “Replay these two weeks” under the largest miss. On January 23, 2026, route 8 recorded 6,535 rides against a forecast of 16,247. All eight routes fell below their lower bounds that day. The counts alone cannot establish why.
-
-## Data and method
-
-The [Chicago Transit Authority daily route dataset](https://data.cityofchicago.org/Transportation/CTA-Ridership-Bus-Routes-Daily-Totals-by-Route/jyb9-n7fm) supplies **16,792 route-days** across routes 8, 9, 22, 49, 66, 79, 147 and 151 from January 1, 2021 to September 30, 2026. The stored [panel](data/rides.csv) has one row per service day. Counts measure rides and may include repeat passengers. Rideline is an independent portfolio project.
-
-1. **Validate.** Reject duplicate keys, missing dates or routes, invalid counts and gaps in the series.
-2. **Build time-safe features.** A two-week forecast cannot rely on last week's actual rides for its second week. The freshest lag for any target is 14 days. Other inputs include 21, 28, 35 and 364-day lags, rolling averages, weekday, route, observed holidays and seasonal patterns.
-3. **Fit.** A histogram gradient boosting regressor learns a log-scale correction to the median of the four matching weekdays. The inverse transformation yields nonnegative whole-ride predictions. Each window uses an expanding training set.
-4. **Calibrate.** Before the test year, use 26 earlier rolling windows to measure absolute errors as a fraction of predicted rides. Freeze the 90th percentile separately for each route and the eight-route sum. This empirical range can miss unusual events.
-5. **Evaluate and publish.** Refit at each cutoff, record both baselines and the actuals, then use all available history for a final [14-day forecast](data/forecast.csv). The browser reads [precomputed model output](docs/forecast.json) and performs scenario calculations locally.
-
-### Scope
-
-The published snapshot forecasts **October 1–14, 2026** from data through September 30. The demo has no live feed. Evaluation assumes counts are available at each cutoff, while public release dates can lag service dates. Weather, special events and service interruptions are absent from the inputs.
-
-Required departures equal adjusted boardings divided by assumed boardings per trip, rounded up. Daily counts alone cannot determine a physical fleet size or a timetable. Direction-specific loads, peak demand, turnaround times and spare vehicles matter.
-
-## Reproduce locally
-
-Use Python 3.12. All training and evaluation data are included.
+Use Python 3.12. The committed schedule is sufficient for an offline rebuild once dependencies are installed. Run these commands from the repository root.
 
 ```bash
 python -m venv .venv
-# macOS and Linux
 source .venv/bin/activate
-# Windows PowerShell users can instead run .venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-analysis.txt
+python -m model.source
 python -m model.forecast
+python -m model.figure
 python -m unittest discover -s tests -v
 python -m http.server 8000 --directory docs
 ```
 
-Open [localhost on port 8000](http://localhost:8000/). To preview the saved forecast, only the final command is required. GitHub Pages serves the same files from the main branch’s docs directory.
+On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. Visit [localhost:8000](http://localhost:8000). To audit extraction as well, use `python -m model.source --refresh` or pass `--archive path/to/service_days.csv.gz` before rebuilding the forecasts. For just the training pipeline and tests, install `requirements.txt`. Use `jupyter lab analysis.ipynb` to explore the notebook.
 
-For the [analysis notebook](analysis.ipynb) and comparison figure, install the optional dependencies and run from the repository root.
+The dashboard runs as static HTML, CSS and JavaScript from the docs directory. It reads [precomputed predictions](docs/forecast.json) and recalculates planning scenarios in the browser. The tests check service totals, simulation reproducibility, time boundaries, baselines, ranges and agreement between browser and CSV outputs.
 
-```bash
-python -m pip install -r requirements-analysis.txt
-python -m model.figure
-jupyter lab analysis.ipynb
-```
+## Data credits
 
-To refresh, run `python -m model.source --end YYYY-MM-DD` with a complete date from the public portal, then rerun training, tests, notebook and figure. Check the revised scores before publishing. The loader requires a complete panel and does not fill missing days with zero.
-
-## Project guide
-
-| File | Role |
-| --- | --- |
-| [model/source.py](model/source.py) | Public API query, validation and reshaping |
-| [model/forecast.py](model/forecast.py) | Feature engineering, backtesting, calibration and export |
-| [analysis.ipynb](analysis.ipynb) | Weekday patterns, baselines, horizon errors and failure analysis |
-| [tests/test_pipeline.py](tests/test_pipeline.py) | Seven checks covering chronology, input quality, future leakage and published predictions |
-| [docs](docs/) | Dashboard, route filters, replay and service planning |
-| [Inter license](docs/Inter-LICENSE.txt) | Local typeface under the SIL Open Font License |
-
-**Sri Harshini Botcha** · [GitHub](https://github.com/Harshini1615)
+Timetable source **[reclaim.city — github.com/reclaimchennai/apsrtc](https://github.com/reclaimchennai/apsrtc)**, collected from the public APSRTC Live Track app. See the [upstream sources and limitations](https://github.com/reclaimchennai/apsrtc/tree/390f20e6859bcd98686d6521b561b14c777c87b9#sources). The extracted and derived databases are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) with individual contents under [DbCL 1.0](https://opendatacommons.org/licenses/dbcl/1-0/). See [the source notice](data/LICENSE.txt). The dashboard uses [Inter](docs/Inter-LICENSE.txt).

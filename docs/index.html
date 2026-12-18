@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#2458e8" />
     <meta
       name="description"
-      content="Explore two-week Chicago bus ridership forecasts, replay historical predictions and plan service across eight CTA routes. A data science project by Sri Harshini Botcha."
+      content="Forecast simulated passenger demand across eight Andhra Pradesh corridors using real APSRTC schedule data. A data science project by Sri Harshini Botcha."
     />
-    <title>Rideline · Chicago bus demand</title>
+    <title>Rideline · APSRTC demand simulation</title>
     <link rel="icon" href="mark.svg" type="image/svg+xml" />
     <link
       rel="preload"
@@ -17,8 +17,8 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="style.css" />
-    <script src="app.js" defer></script>
+    <link rel="stylesheet" href="style.css?v=apsrtc1" />
+    <script src="app.js?v=apsrtc1" defer></script>
   </head>
   <body>
     <a href="#main" class="skip">Skip to dashboard</a>
@@ -56,15 +56,15 @@
         <div class="city" aria-hidden="true"></div>
         <div class="intro">
           <div class="location">
-            <i data-i="pin"></i> Chicago, IL <b></b>
-            <span>CTA bus network</span>
+            <i data-i="pin"></i> APSRTC <b></b>
+            <span>Andhra Pradesh</span>
           </div>
-          <h1 id="title">Ridership forecast</h1>
+          <h1 id="title">Demand forecast</h1>
           <div class="controls">
             <label class="select" id="routecontrol"
               ><i data-i="bus"></i
               ><select id="route" aria-label="Bus route">
-                <option value="all">All 8 routes</option>
+                <option value="all">All 8 corridors</option>
               </select></label
             >
             <label class="select" id="datecontrol"
@@ -76,8 +76,15 @@
           </div>
         </div>
       </section>
+      <div class="provenance">
+        <i data-i="info"></i
+        ><span
+          ><strong>Simulated passenger counts</strong> · Based on APSRTC
+          schedules from 9 Nov 2026. Both directions combined.</span
+        ><a href="#model">About the data</a>
+      </div>
       <div id="content" aria-live="polite">
-        <p class="loading">Loading ridership data…</p>
+        <p class="loading">Loading simulated demand…</p>
       </div>
       <noscript
         >This dashboard needs JavaScript. Forecast CSV files are also available
@@ -89,10 +96,10 @@
       ><span
         >Independent project ·
         <a
-          href="https://data.cityofchicago.org/d/jyb9-n7fm"
+          href="https://github.com/reclaimchennai/apsrtc"
           target="_blank"
           rel="noopener"
-          >CTA ridership data</a
+          >APSRTC Live Track via reclaim.city</a
         >
         · <a href="#model">Methodology</a></span
       >
